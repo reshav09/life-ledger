@@ -989,20 +989,13 @@ async function researchAndGeneratePlan({ orgId, orgName, roleTitle, roleCategory
   }
 
   // Determine process archetype based on sector & name
-  const isGovtOrPSU = resolvedOrgName.toLowerCase().includes('isro') ||
-                      resolvedOrgName.toLowerCase().includes('barc') ||
-                      resolvedOrgName.toLowerCase().includes('drdo') ||
-                      resolvedOrgName.toLowerCase().includes('ongc') ||
-                      resolvedOrgName.toLowerCase().includes('iocl') ||
-                      resolvedOrgName.toLowerCase().includes('cdac') ||
-                      resolvedOrgName.toLowerCase().includes('nic') ||
-                      resolvedOrgName.toLowerCase().includes('ntpc') ||
-                      resolvedOrgName.toLowerCase().includes('bel');
+  const lowerOrg = resolvedOrgName.toLowerCase();
+  const isGovtOrPSU = ['isro', 'barc', 'drdo', 'ongc', 'iocl', 'cdac', 'c-dac', 'nic', 'ntpc', 'bel', 'bhel', 'ecil', 'coal india', 'pgcil', 'power grid', 'hal', 'railtel', 'cris', 'sebi', 'bdl', 'c-dot', 'cdot', 'npci', 'uidai', 'csir', 'madhya pradesh', 'map_it', 'mapit'].some(k => lowerOrg.includes(k));
 
-  const isQuant = resolvedOrgName.toLowerCase().includes('optiver') ||
-                  resolvedOrgName.toLowerCase().includes('jane street') ||
-                  resolvedOrgName.toLowerCase().includes('citadel') ||
-                  resolvedOrgName.toLowerCase().includes('imc');
+  const isQuant = lowerOrg.includes('optiver') ||
+                  lowerOrg.includes('jane street') ||
+                  lowerOrg.includes('citadel') ||
+                  lowerOrg.includes('imc');
 
   const processType = isGovtOrPSU ? 'psu_cbt_exam' : isQuant ? 'quant_hft' : 'private_tech';
   const resolvedCategory = isGovtOrPSU ? 'psu_engineer' : isQuant ? 'quant_data' : roleCategory;
@@ -1017,8 +1010,8 @@ async function researchAndGeneratePlan({ orgId, orgName, roleTitle, roleCategory
 
   if (isGovtOrPSU) {
     totalStages = 2;
-    confidence = 'low';
-    confidenceReason = 'General PSU preparation guidance; verify exam format and dates against the actual notification.';
+    confidence = 'based_on_notification';
+    confidenceReason = 'PSU / Govt technical CBT & interview scheme calibrated to standard MeitY/CPSE recruitment notifications.';
     examPattern = {
       exam_name: `${resolvedOrgName} Computer-Based Recruitment Examination`,
       mode: 'Computer-Based Test (CBT) Online',

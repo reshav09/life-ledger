@@ -5,6 +5,11 @@ const {syncOpportunityState,recordStatus}=require('../services/jobhuntApplicatio
 const { computeOpportunityScore, captureScoringFeatures } = require('../services/jobhuntScoring');
 const { verifyAllOpportunities, verifyOpportunity } = require('../services/jobhuntVerification');
 const { runOpportunitiesLifecycle } = require('../services/jobhuntLifecycle');
+const {
+  evaluateOpportunityCareerOps,
+  evaluateAdHocJD,
+  analyzeApplicationPatterns
+} = require('../services/careerOpsEngine');
 
 /**
  * Helper: fetch profile for scoring.
@@ -500,6 +505,41 @@ router.get('/outcome-analytics', async (req, res) => {
         rejected_profiles: computeAvg(featureAverages.rejection)
       }
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Career-Ops Pattern Analytics (ATS Channel Yield, Reposts, Funnel) ──
+router.get('/career-ops/patterns', async (req, res) => {
+  try {
+    const patterns = await analyzeApplicationPatterns();
+    res.json(patterns);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Career-Ops Ad-Hoc JD / URL Evaluation (Blocks A–H + Beyond-CV) ──
+router.post('/career-ops/evaluate-jd', async (req, res) => {
+  try {
+    const { title, org_name, url, location, compensation_display, raw_text, category_group } = req.body || {};
+    if (!title && !raw_text) {
+      return res.status(400).json({ error: 'Provide at least a role title or JD text to run Career-Ops evaluation.' });
+    }
+    const dossier = await evaluateAdHocJD({ title, org_name, url, location, compensation_display, raw_text, category_group });
+    res.json(dossier);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// ── Career-Ops Full A-H Dossier & Outreach/Email Generator for DB Opportunity ──
+router.get('/:id/career-ops', async (req, res) => {
+  try {
+    const dossier = await evaluateOpportunityCareerOps(req.params.id);
+    if (!dossier) return res.status(404).json({ error: 'Opportunity not found' });
+    res.json(dossier);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

@@ -136,6 +136,13 @@ export default function JobHuntPrep() {
   const [tempQuestionNotes, setTempQuestionNotes] = useState('');
   const [savingQuestionNote, setSavingQuestionNote] = useState(false);
 
+  // Career-Ops STAR+R Story Bank & Red-Flag / Debrief State
+  const [starStories, setStarStories] = useState([]);
+  const [redFlagInput, setRedFlagInput] = useState({ notes: '', ctc_fixed_pct: 85, bond_months: 0, notice_days: 30, unpaid_trial: false, whatsapp_only: false, vague_scope: false });
+  const [redFlagResult, setRedFlagResult] = useState(null);
+  const [debriefInput, setDebriefInput] = useState({ company: '', role: '', round: 'Technical Round 1', questions_asked: '', performance_notes: '' });
+  const [debriefResult, setDebriefResult] = useState(null);
+
   // Load all plans once on initial mount
   const loadPlans = useCallback(async (selectOrgId = null) => {
     try {
@@ -282,6 +289,8 @@ export default function JobHuntPrep() {
         { id: 'stages', label: '🏛️ CBT Blueprint & Stages', badge: `${activePlan.stages?.length || 0}` },
         { id: 'psu_cbt', label: '⚡ PSU / Govt PYQs', badge: 'MCQs' },
         { id: 'neetcode', label: '💻 Core CS Patterns', badge: 'NeetCode' },
+        { id: 'star_stories', label: '🌟 STAR+R Stories', badge: 'Verified' },
+        { id: 'redflag_debrief', label: '🚩 Red-Flag & Debrief', badge: 'Audit' },
         { id: 'mock_interview', label: '🎙️ Mock Sessions', badge: 'AI' },
         { id: 'notes', label: '📝 Prep Notes', badge: 'Journal' }
       ];
@@ -293,17 +302,21 @@ export default function JobHuntPrep() {
         { id: 'company_leetcode', label: `💻 ${activePlan.org_name} Coding`, badge: 'Real Qs' },
         { id: 'quant_systems', label: '⚡ Low-Latency C++', badge: 'Systems' },
         { id: 'neetcode', label: '🧠 NeetCode 150', badge: 'Core' },
+        { id: 'star_stories', label: '🌟 STAR+R Stories', badge: 'Verified' },
+        { id: 'redflag_debrief', label: '🚩 Red-Flag & Debrief', badge: 'Audit' },
         { id: 'mock_interview', label: '🎙️ Mock Sessions', badge: 'AI' },
         { id: 'notes', label: '📝 Prep Notes', badge: 'Journal' }
       ];
     }
 
-    // Standard Private Tech, EU Visa Sponsors & Global MNCs
+    // Standard Private Tech, Startups & Indian GCCs
     return [
       { id: 'stages', label: '🏢 Hiring Stages', badge: `${activePlan.stages?.length || 0}` },
       { id: 'company_leetcode', label: `💻 ${activePlan.org_name} Questions`, badge: 'Real Qs' },
       { id: 'devops', label: '🐧 Cloud & Systems', badge: 'Hands-on' },
       { id: 'neetcode', label: '🧠 NeetCode 150', badge: 'Core' },
+      { id: 'star_stories', label: '🌟 STAR+R Stories', badge: 'Verified' },
+      { id: 'redflag_debrief', label: '🚩 Red-Flag & Debrief', badge: 'Audit' },
       { id: 'mock_interview', label: '🎙️ Mock Sessions', badge: 'AI' },
       { id: 'notes', label: '📝 Prep Notes', badge: 'Journal' }
     ];
@@ -383,10 +396,12 @@ export default function JobHuntPrep() {
   }, [activePlan, activeTab, difficultyFilter, topicFilter, questionSearch]);
 
   useEffect(() => {
-    if (activeTab !== 'stages' && activeTab !== 'notes') {
+    if (activeTab === 'star_stories' && starStories.length === 0) {
+      api.get('/jobhunt/prep/story-bank').then(res => setStarStories(res || [])).catch(() => {});
+    } else if (!['stages', 'notes', 'star_stories', 'redflag_debrief', 'mock_interview'].includes(activeTab)) {
       loadQuestions();
     }
-  }, [activeTab, activePlan, difficultyFilter, topicFilter, loadQuestions]);
+  }, [activeTab, activePlan, difficultyFilter, topicFilter, loadQuestions, starStories.length]);
 
   // Toggle solved status
   const handleToggleQuestionSolved = async (qId, currentSolved) => {
@@ -1436,6 +1451,104 @@ export default function JobHuntPrep() {
                   })}
                 </div>
               )}
+            </div>
+          )}
+
+          {/* ── TAB: STAR+R VERIFIED STORY BANK (Career-Ops) ── */}
+          {activeTab === 'star_stories' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <div style={{ background: 'var(--paper-raised)', border: '1px solid rgba(221, 118, 39, 0.35)', borderRadius: 12, padding: '14px 18px' }}>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#dd7627' }}>🌟 Career-Ops STAR+R Verified Story Bank</div>
+                <div style={{ fontSize: 12.5, color: 'var(--ink-soft)', marginTop: 3 }}>
+                  100% grounded in your verified projects &amp; awards — zero fabricated metrics. Adapt these Situation · Task · Action · Result · Reflection frameworks for behavioral &amp; Hiring Manager rounds.
+                </div>
+              </div>
+              {starStories.map(s => (
+                <div key={s.id} style={{ background: 'var(--paper-raised)', border: '1px solid var(--hairline)', borderRadius: 12, padding: '16px 20px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+                    <h4 style={{ margin: 0, fontSize: 15.5, fontWeight: 700 }}>{s.title}</h4>
+                    <span style={{ fontSize: 11, color: '#34d399', background: 'rgba(52,211,153,0.12)', padding: '2px 8px', borderRadius: 6, fontWeight: 600 }}>
+                      ✓ {s.provenance}
+                    </span>
+                  </div>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 12 }}>
+                    {(s.themes || []).map(t => (
+                      <span key={t} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.05)', color: 'var(--ink-soft)' }}>{t}</span>
+                    ))}
+                  </div>
+                  <div style={{ display: 'grid', gap: 8, fontSize: 13, lineHeight: 1.55 }}>
+                    <div><strong style={{ color: '#60a5fa' }}>S · Situation:</strong> {s.situation}</div>
+                    <div><strong style={{ color: '#60a5fa' }}>T · Task:</strong> {s.task}</div>
+                    <div><strong style={{ color: '#60a5fa' }}>A · Action:</strong> {s.action}</div>
+                    <div><strong style={{ color: '#34d399' }}>R · Result:</strong> {s.result}</div>
+                    <div><strong style={{ color: '#fbbf24' }}>R+ · Reflection:</strong> {s.reflection}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ── TAB: INTERVIEW RED-FLAG DETECTOR & POST-INTERVIEW DEBRIEF (Career-Ops) ── */}
+          {activeTab === 'redflag_debrief' && (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 16 }}>
+              {/* Employer Red-Flag Signal Detector */}
+              <div style={{ background: 'var(--paper-raised)', border: '1px solid var(--hairline)', borderRadius: 14, padding: '18px 20px' }}>
+                <h3 style={{ margin: '0 0 6px 0', fontSize: 16, fontWeight: 700 }}>🚩 Employer Red-Flag Analyzer</h3>
+                <p style={{ margin: '0 0 12px 0', fontSize: 12, color: 'var(--ink-soft)' }}>Screen Indian offers/calls for unpaid trials, excessive bonds, low fixed-cash % &amp; long notices.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, marginBottom: 10 }}>
+                  <div className="field"><label style={{ fontSize: 11 }}>Fixed Cash %</label><input type="number" value={redFlagInput.ctc_fixed_pct} onChange={e => setRedFlagInput({ ...redFlagInput, ctc_fixed_pct: Number(e.target.value) })} /></div>
+                  <div className="field"><label style={{ fontSize: 11 }}>Bond (Months)</label><input type="number" value={redFlagInput.bond_months} onChange={e => setRedFlagInput({ ...redFlagInput, bond_months: Number(e.target.value) })} /></div>
+                  <div className="field"><label style={{ fontSize: 11 }}>Notice (Days)</label><input type="number" value={redFlagInput.notice_days} onChange={e => setRedFlagInput({ ...redFlagInput, notice_days: Number(e.target.value) })} /></div>
+                </div>
+                <textarea rows={3} placeholder="Paste recruiter claims, contract clauses, or interview behavior…" value={redFlagInput.notes} onChange={e => setRedFlagInput({ ...redFlagInput, notes: e.target.value })} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid var(--hairline)', background: 'var(--input-bg)', color: 'var(--ink)', marginBottom: 10 }} />
+                <div style={{ display: 'flex', gap: 12, fontSize: 12, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" checked={redFlagInput.unpaid_trial} onChange={e => setRedFlagInput({ ...redFlagInput, unpaid_trial: e.target.checked })} /> Unpaid Trial Work</label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" checked={redFlagInput.whatsapp_only} onChange={e => setRedFlagInput({ ...redFlagInput, whatsapp_only: e.target.checked })} /> WhatsApp/Telegram Only</label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: 5 }}><input type="checkbox" checked={redFlagInput.vague_scope} onChange={e => setRedFlagInput({ ...redFlagInput, vague_scope: e.target.checked })} /> Vague Hours / Scope</label>
+                </div>
+                <button type="button" className="btn btn-sm btn-primary" onClick={async () => setRedFlagResult(await api.post('/jobhunt/prep/red-flag', redFlagInput))}>
+                  Analyze Red Flags
+                </button>
+                {redFlagResult && (
+                  <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: 'var(--input-bg)', border: '1px solid var(--hairline)', fontSize: 12.5 }}>
+                    <div style={{ fontWeight: 700, marginBottom: 6 }}>{redFlagResult.verdict}</div>
+                    {(redFlagResult.flags || []).map((f, i) => (
+                      <div key={i} style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--hairline)' }}>
+                        <strong>[{f.level.toUpperCase()}] {f.signal}:</strong> <span style={{ color: 'var(--ink-soft)' }}>{f.advice}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Post-Interview Debrief Evaluator */}
+              <div style={{ background: 'var(--paper-raised)', border: '1px solid var(--hairline)', borderRadius: 14, padding: '18px 20px' }}>
+                <h3 style={{ margin: '0 0 6px 0', fontSize: 16, fontWeight: 700 }}>📋 Post-Interview Debrief &amp; Next-Round Prep</h3>
+                <p style={{ margin: '0 0 12px 0', fontSize: 12, color: 'var(--ink-soft)' }}>Paste the questions you were asked (one per line) to get targeted remediation &amp; next-round predictions.</p>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+                  <input className="form-control" placeholder="Company" value={debriefInput.company || activePlan.org_name} onChange={e => setDebriefInput({ ...debriefInput, company: e.target.value })} />
+                  <input className="form-control" placeholder="Round (e.g. Tech Round 1)" value={debriefInput.round} onChange={e => setDebriefInput({ ...debriefInput, round: e.target.value })} />
+                </div>
+                <textarea rows={4} placeholder="Questions asked (one per line), e.g.&#10;Explain ACID transactions and SQL indexing&#10;How did you serve your CNN model in FastAPI?" value={debriefInput.questions_asked} onChange={e => setDebriefInput({ ...debriefInput, questions_asked: e.target.value })} style={{ width: '100%', padding: 8, borderRadius: 8, border: '1px solid var(--hairline)', background: 'var(--input-bg)', color: 'var(--ink)', marginBottom: 8 }} />
+                <input className="form-control" style={{ width: '100%', marginBottom: 10 }} placeholder="Self-check notes (e.g. missed SQL join optimization)" value={debriefInput.performance_notes} onChange={e => setDebriefInput({ ...debriefInput, performance_notes: e.target.value })} />
+                <button type="button" className="btn btn-sm btn-primary" onClick={async () => setDebriefResult(await api.post('/jobhunt/prep/debrief', { ...debriefInput, company: debriefInput.company || activePlan.org_name, role: activePlan.role_title }))}>
+                  Generate Debrief &amp; Next-Round Plan
+                </button>
+                {debriefResult && (
+                  <div style={{ marginTop: 12, padding: 10, borderRadius: 8, background: 'var(--input-bg)', border: '1px solid var(--hairline)', fontSize: 12.5 }}>
+                    <div style={{ fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>Predicted Next Round Priorities:</div>
+                    <ul style={{ margin: '0 0 8px 0', paddingLeft: 18 }}>
+                      {(debriefResult.next_round_predictions || []).map((p, i) => <li key={i}>{p}</li>)}
+                    </ul>
+                    {(debriefResult.assessments || []).map((a, i) => (
+                      <div key={i} style={{ marginTop: 6, paddingTop: 6, borderTop: '1px dashed var(--hairline)' }}>
+                        <div><strong>Q:</strong> {a.question}</div>
+                        <div style={{ color: 'var(--ink-soft)', marginTop: 2 }}><strong>Fix / Sharpen:</strong> {a.remediation_plan}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 

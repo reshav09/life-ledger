@@ -4,6 +4,7 @@ import { api } from '../api.js';
 import JobHuntFollowupReminders from '../components/JobHuntFollowupReminders';
 import JobHuntSmartIngestModal from '../components/JobHuntSmartIngestModal.jsx';
 import JobHuntDetailDrawer from '../components/JobHuntDetailDrawer.jsx';
+import CareerOpsDossierPanel from '../components/CareerOpsDossierPanel.jsx';
 import StatCard from '../components/StatCard.jsx';
 import SegmentedControl from '../components/ui/SegmentedControl.jsx';
 import { useDialog } from '../components/DialogProvider.jsx';
@@ -33,6 +34,25 @@ export default function JobHuntDashboard() {
   const [toastMsg, setToastMsg] = useState('');
   const [applyingId, setApplyingId] = useState(null);
   const [selectedOpp, setSelectedOpp] = useState(null);
+  const [showCareerOpsEval, setShowCareerOpsEval] = useState(false);
+  const [evalInput, setEvalInput] = useState({ title: '', org_name: '', url: '', location: 'India', compensation_display: '', raw_text: '', category_group: 'private_in' });
+  const [evalResult, setEvalResult] = useState(null);
+  const [evalSubTab, setEvalSubTab] = useState('audit');
+  const [evalLoading, setEvalLoading] = useState(false);
+
+  async function runQuickCareerOpsEval(e) {
+    e.preventDefault();
+    setEvalLoading(true);
+    try {
+      const res = await api.post('/jobhunt/opportunities/career-ops/evaluate-jd', evalInput);
+      setEvalResult(res);
+      setEvalSubTab('audit');
+    } catch (err) {
+      alert(`Evaluation failed: ${err.message}`);
+    } finally {
+      setEvalLoading(false);
+    }
+  }
 
   // Interactive Live Filter State
   const [activeRecFilter, setActiveRecFilter] = useState('all'); // 'all' | 'apply_now' | 'worth_applying' | 'investigate' | 'applied' | 'due_7d' | 'due_14d'
@@ -217,6 +237,21 @@ export default function JobHuntDashboard() {
             <p className="page-sub">Algorithmic scoring against verified candidate profile claims across tech, research, and public sectors.</p>
           </div>
           <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <button
+              className="btn btn-sm"
+              style={{
+                background: 'linear-gradient(135deg, #dd7627, #a55212)',
+                color: '#fff',
+                border: 'none',
+                fontWeight: 600,
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6
+              }}
+              onClick={() => { setShowCareerOpsEval(true); setEvalResult(null); }}
+            >
+              <span>🟠</span> Career-Ops JD Audit
+            </button>
             <button
               className="btn btn-sm"
               style={{
@@ -708,6 +743,90 @@ export default function JobHuntDashboard() {
         onClose={() => setShowSmartIngest(false)}
         onSaved={() => load()}
       />
+
+      {/* Career-Ops Ad-Hoc JD Evaluation Modal */}
+      {showCareerOpsEval && (
+        <div
+          className="quick-dump-modal-backdrop"
+          style={{ zIndex: 1200 }}
+          onClick={() => !evalLoading && setShowCareerOpsEval(false)}
+        >
+          <div
+            className="quick-dump-modal-card"
+            style={{
+              maxWidth: 820,
+              width: '95%',
+              background: 'var(--paper-raised)',
+              border: '1px solid var(--hairline)',
+              borderRadius: 12,
+              maxHeight: '88vh',
+              display: 'flex',
+              flexDirection: 'column'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div style={{ padding: '14px 20px', borderBottom: '1px solid var(--hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>🟠 Career-Ops A–H Job Evaluation</h3>
+                <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>Paste any JD or URL — scores against Ritu's confirmed evidence, detects scam/bond flags &amp; drafts outreach</div>
+              </div>
+              <button type="button" className="icon-btn" style={{ fontSize: 18 }} onClick={() => setShowCareerOpsEval(false)}>✕</button>
+            </div>
+            <div style={{ padding: '18px 20px', overflowY: 'auto' }}>
+              {!evalResult ? (
+                <form onSubmit={runQuickCareerOpsEval} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                  <div className="field">
+                    <label>Role Title *</label>
+                    <input required value={evalInput.title} onChange={e => setEvalInput({ ...evalInput, title: e.target.value })} placeholder="e.g. Software Engineer / Project Engineer" />
+                  </div>
+                  <div className="field">
+                    <label>Company / Organization *</label>
+                    <input required value={evalInput.org_name} onChange={e => setEvalInput({ ...evalInput, org_name: e.target.value })} placeholder="e.g. Razorpay, C-DAC, Postman" />
+                  </div>
+                  <div className="field">
+                    <label>Sector</label>
+                    <select value={evalInput.category_group} onChange={e => setEvalInput({ ...evalInput, category_group: e.target.value })}>
+                      <option value="psu">🏭 PSU (Public Sector)</option>
+                      <option value="govt">🏛️ Govt &amp; Strategic Lab</option>
+                      <option value="research">🔬 Research Lab</option>
+                      <option value="startup">🚀 Indian Tech Startup</option>
+                      <option value="private_in">🇮🇳 Indian Tech &amp; GCC</option>
+                    </select>
+                  </div>
+                  <div className="field">
+                    <label>Job URL / Location</label>
+                    <input value={evalInput.url} onChange={e => setEvalInput({ ...evalInput, url: e.target.value })} placeholder="https://boards.greenhouse.io/..." />
+                  </div>
+                  <div className="field" style={{ gridColumn: '1 / -1' }}>
+                    <label>Full Job Description Text *</label>
+                    <textarea
+                      required
+                      rows={6}
+                      value={evalInput.raw_text}
+                      onChange={e => setEvalInput({ ...evalInput, raw_text: e.target.value })}
+                      placeholder="Paste requirements, compensation, batch cutoffs, bond info..."
+                      style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid var(--hairline)', background: 'var(--input-bg)', color: 'var(--ink)' }}
+                    />
+                  </div>
+                  <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                    <button type="button" className="btn btn-sm" onClick={() => setShowCareerOpsEval(false)}>Cancel</button>
+                    <button type="submit" className="btn btn-sm btn-primary" disabled={evalLoading}>
+                      {evalLoading ? 'Evaluating…' : '🟠 Run A–H Audit'}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <div>
+                  <div style={{ marginBottom: 12, display: 'flex', justifyContent: 'flex-end' }}>
+                    <button type="button" className="btn btn-sm" onClick={() => setEvalResult(null)}>← Evaluate Another JD</button>
+                  </div>
+                  <CareerOpsDossierPanel dossier={evalResult} activeSubTab={evalSubTab} onChangeSubTab={setEvalSubTab} />
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

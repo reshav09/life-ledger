@@ -3,6 +3,11 @@ const router = express.Router();
 const prepService = require('../services/jobhuntPrepIntelligence');
 const questionBankService = require('../services/jobhuntQuestionBank');
 const mockService = require('../services/jobhuntMockInterview');
+const {
+  getVerifiedStoryBank,
+  analyzeInterviewRedFlags,
+  generateDebriefAnalysis
+} = require('../services/careerOpsEngine');
 
 // GET /api/jobhunt/prep — list all plans with optional filters
 router.get('/', async (req, res, next) => {
@@ -87,6 +92,36 @@ router.put('/questions/:id/notes', async (req, res, next) => {
     const { notes } = req.body;
     const updated = await questionBankService.updateQuestionNotes(req.params.id, notes);
     res.json(updated);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/jobhunt/prep/story-bank — Verified STAR+R Story Bank (Career-Ops)
+router.get('/story-bank', async (req, res, next) => {
+  try {
+    const stories = await getVerifiedStoryBank();
+    res.json(stories);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/jobhunt/prep/red-flag — Employer Red-Flag Signal Detector (Career-Ops)
+router.post('/red-flag', async (req, res, next) => {
+  try {
+    const analysis = analyzeInterviewRedFlags(req.body || {});
+    res.json(analysis);
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/jobhunt/prep/debrief — Post-Interview Debrief & Next-Round Predictor (Career-Ops)
+router.post('/debrief', async (req, res, next) => {
+  try {
+    const report = generateDebriefAnalysis(req.body || {});
+    res.json(report);
   } catch (err) {
     next(err);
   }

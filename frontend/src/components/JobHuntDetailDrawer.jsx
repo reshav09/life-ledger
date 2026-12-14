@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
+import { api } from '../api.js';
+import CareerOpsDossierPanel from './CareerOpsDossierPanel.jsx';
 
 const REC_CONFIG = {
   apply_now:      { icon: '🔥', label: 'Apply Now',      color: '#E05A3A', bg: 'rgba(224,90,58,0.12)' },
@@ -76,6 +78,25 @@ export default function JobHuntDetailDrawer({
   applyingId
 }) {
   const navigate = useNavigate();
+  const [drawerMode, setDrawerMode] = useState('overview'); // 'overview' | 'audit' | 'deep' | 'outreach'
+  const [dossier, setDossier] = useState(null);
+  const [dossierLoading, setDossierLoading] = useState(false);
+
+  useEffect(() => {
+    setDrawerMode('overview');
+    setDossier(null);
+  }, [opp?.id]);
+
+  useEffect(() => {
+    if (!opp?.id || drawerMode === 'overview' || dossier) return;
+    let cancelled = false;
+    setDossierLoading(true);
+    api.get(`/jobhunt/opportunities/${opp.id}/career-ops`)
+      .then(res => { if (!cancelled) setDossier(res); })
+      .catch(err => console.error('Failed to load Career-Ops dossier:', err))
+      .finally(() => { if (!cancelled) setDossierLoading(false); });
+    return () => { cancelled = true; };
+  }, [opp?.id, drawerMode, dossier]);
 
   useEffect(() => {
     function handleKeyDown(e) {
@@ -210,8 +231,58 @@ export default function JobHuntDetailDrawer({
           )}
         </div>
 
+        {/* Career-Ops View Switcher Bar */}
+        <div style={{
+          padding: '8px 22px',
+          borderBottom: '1px solid var(--hairline)',
+          background: 'rgba(255,255,255,0.01)',
+          display: 'flex',
+          gap: 6,
+          flexWrap: 'wrap'
+        }}>
+          {[
+            { id: 'overview', label: '📋 Overview' },
+            { id: 'audit', label: '🟠 Career-Ops A–H Audit' },
+            { id: 'deep', label: '🔬 6-Axis Deep Research' },
+            { id: 'outreach', label: '✉️ LinkedIn & Email Drafts' }
+          ].map(m => (
+            <button
+              key={m.id}
+              type="button"
+              className="btn btn-sm"
+              onClick={() => setDrawerMode(m.id)}
+              style={{
+                fontSize: 12,
+                padding: '4px 10px',
+                fontWeight: drawerMode === m.id ? 700 : 500,
+                background: drawerMode === m.id ? 'rgba(221, 118, 39, 0.16)' : 'transparent',
+                color: drawerMode === m.id ? '#dd7627' : 'var(--ink-soft)',
+                border: drawerMode === m.id ? '1px solid rgba(221, 118, 39, 0.45)' : '1px solid var(--hairline)'
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         {/* Drawer Body */}
         <div className="jh-drawer-body">
+          {drawerMode !== 'overview' ? (
+            dossierLoading ? (
+              <div style={{ padding: '40px 20px', textAlign: 'center', color: 'var(--ink-soft)' }}>
+                Running Career-Ops A–H audit &amp; evidence cross-check…
+              </div>
+            ) : dossier ? (
+              <CareerOpsDossierPanel
+                dossier={dossier}
+                activeSubTab={drawerMode}
+                onChangeSubTab={setDrawerMode}
+              />
+            ) : (
+              <div style={{ padding: 20, color: 'var(--rust)' }}>Could not load Career-Ops dossier.</div>
+            )
+          ) : (
+            <>
           {/* Disqualification warning if ignored */}
           {opp.recommendation === 'ignore' && (
             <div style={{
@@ -526,6 +597,8 @@ export default function JobHuntDetailDrawer({
                 {opp.notes}
               </div>
             </div>
+          )}
+            </>
           )}
         </div>
 

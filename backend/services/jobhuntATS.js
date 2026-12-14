@@ -83,12 +83,21 @@ async function fetchGreenhousePostings(slug) {
 
     if (!res.ok) {
       // Fallback without content=true if large board timed out or errored
-      const fallbackRes = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs`, {
-        headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' }
-      });
-      if (!fallbackRes.ok) throw new Error(`Greenhouse API returned HTTP ${res.status}`);
-      const fallbackData = await fallbackRes.json();
-      return (fallbackData.jobs || []).map(j => normalizeGreenhouseJob(j, slug));
+      const fbController = new AbortController();
+      const fbTimeout = setTimeout(() => fbController.abort(), 8000);
+      try {
+        const fallbackRes = await fetch(`https://boards-api.greenhouse.io/v1/boards/${encodeURIComponent(slug)}/jobs`, {
+          signal: fbController.signal,
+          headers: { 'User-Agent': USER_AGENT, 'Accept': 'application/json' }
+        });
+        clearTimeout(fbTimeout);
+        if (!fallbackRes.ok) throw new Error(`Greenhouse API returned HTTP ${res.status}`);
+        const fallbackData = await fallbackRes.json();
+        return (fallbackData.jobs || []).map(j => normalizeGreenhouseJob(j, slug));
+      } catch (fbErr) {
+        clearTimeout(fbTimeout);
+        throw fbErr;
+      }
     }
 
     const data = await res.json();

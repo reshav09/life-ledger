@@ -42,8 +42,19 @@ export default function Applications() {
   const [filter, setFilter] = useState('all');
   const [viewTab, setViewTab] = useState('active'); // 'active' | 'rejected' | 'all'
   const [showForm, setShowForm] = useState(false);
+  const [patterns, setPatterns] = useState(null);
+  const [showPatterns, setShowPatterns] = useState(false);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); loadPatterns(); }, []);
+
+  async function loadPatterns() {
+    try {
+      const p = await api.get('/jobhunt/opportunities/career-ops/patterns');
+      setPatterns(p);
+    } catch (err) {
+      console.warn('Pattern analytics unavailable:', err.message);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -209,12 +220,71 @@ export default function Applications() {
               {f.label}
             </button>
           ))}
+          <button className="btn btn-sm" onClick={() => setShowPatterns(!showPatterns)} style={{ marginRight: 4, borderColor: 'rgba(221, 118, 39, 0.45)', color: '#dd7627', fontWeight: 600 }}>
+            {showPatterns ? '✕ Hide Channel Analytics' : '🟠 Career-Ops Channel Yield'}
+          </button>
           <button className="btn btn-primary btn-sm"
             onClick={() => { setForm(emptyForm); setEditingId(null); setShowForm(!showForm); }}>
             {showForm ? '✕ Close' : '+ Add'}
           </button>
         </div>
       </div>
+
+      {/* Career-Ops Channel Yield & Pattern Analytics */}
+      {showPatterns && patterns && (
+        <div className="card" style={{ marginBottom: 20, borderColor: 'rgba(221, 118, 39, 0.35)' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+            <div>
+              <div style={{ fontSize: 13.5, fontWeight: 700, color: '#dd7627' }}>🟠 Career-Ops ATS Channel Yield &amp; Pattern Diagnostics</div>
+              <div style={{ fontSize: 11.5, color: 'var(--ink-soft)' }}>{patterns.note}</div>
+            </div>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>
+              Advance Rate: {patterns.overall_advance_rate_pct}% ({patterns.submitted_count} submitted)
+            </div>
+          </div>
+
+          {patterns.vendor_analysis?.length > 0 && (
+            <div style={{ overflowX: 'auto', marginBottom: 12 }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                <thead>
+                  <tr style={{ borderBottom: '1px solid var(--hairline)', color: 'var(--ink-faint)', textAlign: 'left' }}>
+                    <th style={{ padding: '6px 8px' }}>ATS Channel / Portal</th>
+                    <th style={{ padding: '6px 8px' }}>Submitted</th>
+                    <th style={{ padding: '6px 8px' }}>Advanced</th>
+                    <th style={{ padding: '6px 8px' }}>Rejected</th>
+                    <th style={{ padding: '6px 8px' }}>Yield %</th>
+                    <th style={{ padding: '6px 8px' }}>Sample Confidence</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {patterns.vendor_analysis.map((v, i) => (
+                    <tr key={i} style={{ borderBottom: '1px solid var(--hairline)' }}>
+                      <td style={{ padding: '6px 8px', fontWeight: 600 }}>{v.vendor}</td>
+                      <td style={{ padding: '6px 8px' }}>{v.total}</td>
+                      <td style={{ padding: '6px 8px', color: 'var(--green)' }}>{v.advanced}</td>
+                      <td style={{ padding: '6px 8px', color: 'var(--rust)' }}>{v.rejected}</td>
+                      <td style={{ padding: '6px 8px', fontWeight: 700 }}>{v.advanceRatePct}%</td>
+                      <td style={{ padding: '6px 8px', fontSize: 11, color: v.sufficientSample ? 'var(--green)' : 'var(--ink-faint)' }}>
+                        {v.sufficientSample ? '✓ Sufficient (n ≥ 5)' : 'Early signal (n < 5)'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {(patterns.recommendations || []).length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {patterns.recommendations.map((rec, i) => (
+                <div key={i} style={{ fontSize: 12, padding: '7px 10px', borderRadius: 8, background: 'rgba(221, 118, 39, 0.08)', color: 'var(--ink-soft)' }}>
+                  <strong style={{ color: '#dd7627' }}>[{rec.impact.toUpperCase()}]</strong> {rec.text}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Add/Edit Form */}
       {showForm && (
@@ -225,7 +295,7 @@ export default function Applications() {
               <div className="field">
                 <label>Company / Program / Exam Name</label>
                 <input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  placeholder="e.g. D. E. Shaw Research, Google, GATE 2026" />
+                  placeholder="e.g. C-DAC, BHEL, Swiggy, Razorpay" />
               </div>
               <div className="field">
                 <label>Role / Focus Area</label>
