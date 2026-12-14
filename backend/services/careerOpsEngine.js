@@ -404,8 +404,9 @@ function runPostingGuard(opp, siblingOpps = []) {
     riskScore += 1;
   }
 
-  // 3. India-Market Scam & Consultancy Signals
-  if (/\b(registration fee|security deposit|pay for training|training fee|laptop deposit|whatsapp only|telegram id)\b/.test(raw)) {
+  // 3. India-Market Scam & Consultancy Signals (respect explicit fee-free negations)
+  const rawWithoutFeeNegations = raw.replace(/\b(no|zero|nil|without any|exempt(?:ed)? from)\s+(?:application|registration|training|processing)?\s*fees?\b/g, '');
+  if (/\b(registration fee|security deposit|pay for training|training fee|laptop deposit|whatsapp only|telegram id)\b/.test(rawWithoutFeeNegations)) {
     signals.push({
       code: 'candidate_paid_fee',
       severity: 'high',
